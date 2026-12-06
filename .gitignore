@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+node_modules/
+dist/
+/runtime/
+/data/corpus/raw/
+/data/corpus/processed/
+/evaluation/recordings/
+/evaluation/results/
