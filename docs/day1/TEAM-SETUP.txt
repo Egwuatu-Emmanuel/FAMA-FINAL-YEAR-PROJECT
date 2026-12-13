@@ -1,0 +1,46 @@
+FAMA • DAY 1 | Working on your own laptop
+
+WORK FROM THE CLONED REPOSITORY
+Open the folder that contains README.md and day1.py. In GitHub Desktop use Repository > Show in Explorer. On Windows, click the File Explorer address bar, type powershell and press Enter. Run each command on its own line. On macOS or Linux, open Terminal in the same folder and use python3.14 (or python3.12) and npm in the commands below. The team's assignments are in the individual packs. The RAG lead instructions are also in docs/day1/START-HERE.txt.
+
+CHECK YOUR TOOLS
+You can use Python 3.14 or 3.12. On Windows, check your version:
+  py -3.14 --version
+If it prints Python 3.14.x, use py -3.14 for all commands. If python --version prints 3.14.x and Windows does not recognize py, use python instead. Teammates on Python 3.12 can use py -3.12 throughout. Run the setup and serve commands with the same interpreter.
+  https://www.python.org/downloads/
+
+Persons 4 and 5 use Node.js for the portable database check or frontend rebuild. Install Node.js 22.12 or later (Node 24 LTS also works). Open a new terminal and check:
+  node --version
+  npm.cmd --version
+  https://nodejs.org/en/download
+
+START THE LOCAL WEB DEMO
+From the folder containing day1.py, build the React interface once on each fresh clone. Use Node.js 22.12 or later.
+  cd frontend
+  npm.cmd ci
+  npm.cmd run build
+  cd ..
+Then start the API and web page from the repository root:
+  py -3.14 day1.py setup
+  py -3.14 day1.py serve
+Setup downloads the backend packages into .venv and normally runs only once per clone. Keep the serve window open while testing. When “Uvicorn running on http://127.0.0.1:8000” appears, open these addresses on the same laptop:
+  http://127.0.0.1:8000/        Farmer's practice search page
+  http://127.0.0.1:8000/health  Expected status “ok” and mode “practice”
+  http://127.0.0.1:8000/docs    API form for testing requests in a browser
+The offline rag, voice-test and qa commands work with Python alone. For a second command while the server runs, open another PowerShell or Terminal window in the same repository folder. Press Ctrl+C in the server window when finished.
+
+IF A STEP FAILS
+• “can't open file day1.py” → open the repository folder containing day1.py.
+• “No module named fastapi” or “Run the setup command first” → run the setup command above in that same folder.
+• “Connection refused” → check /health on this laptop, keep the serve window open, then repeat the test.
+• “Address already in use” → check /health. If this is another copy of FAMA, stop that copy with Ctrl+C in its own terminal and start the copy you intend to test.
+• If a package download fails, check the internet connection, then rerun the same setup or npm ci command. The practice search itself runs offline.
+• If the page shows “FAMA API is ready” instead of the search box, rebuild the website using Person 5's commands: from frontend, run npm.cmd ci then npm.cmd run build. Restart the backend from the project folder.
+• For any other failure, copy the command and the final error lines into evaluation/day1/handoff-template.txt. Record the OS and tool version.
+
+HOW THE PIECES FIT
+The React page and the keyboard call simulator both send a question to POST /api/retrieve. The server calls one Python function which reads the six sections of data/corpus/day1/demo-guide.json. Search ranks overlapping words and returns up to five cited passages. Two distinct matching terms are needed. A source link opens the corresponding section of the same notebook. This is a lexical baseline with limitations on synonyms and unrelated questions that share words.
+The practice notebook is original fictional material for software tests. A separate candidate worksheet tracks the real maize guide. Guide approval, production document ingestion, pgvector-backed search, answer generation, speech models and price feeds are later milestones. The database lab is independent of today's API.
+
+TEAM CHECK-IN
+Each person fills a copy of evaluation/day1/handoff-template.txt and gives it to Emmanuel with one piece of evidence. Send the error if any step failed. Keep terminal windows, local setup files, dependencies and credentials on your own laptop. Emmanuel combines the six reports and records decisions for Day 2.

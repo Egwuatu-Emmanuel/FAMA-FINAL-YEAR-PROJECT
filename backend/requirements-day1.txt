@@ -1,0 +1,5 @@
+fastapi==0.115.12 ; python_version < "3.14"
+uvicorn==0.34.3 ; python_version < "3.14"
+fastapi==0.128.8 ; python_version >= "3.14"
+uvicorn==0.40.0 ; python_version >= "3.14"
+pydantic>=2.12,<3 ; python_version >= "3.14"

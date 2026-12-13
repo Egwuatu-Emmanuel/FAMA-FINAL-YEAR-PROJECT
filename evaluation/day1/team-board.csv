@@ -1,0 +1,7 @@
+member,role,day1_evidence,actual_result,status,day2_blocker
+Emmanuel,RAG,Passage ID + one reviewable real-guide question,,,
+2,Backend,API check output,,,
+3,Voice,Transcript correction + unit tests,,,
+4,Database,Portable or Docker result with engine named,,,
+5,Frontend,Mobile source link + build result,,,
+6,Evaluation,Ten-case results CSV + independent page check,,,

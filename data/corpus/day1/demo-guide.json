@@ -1,0 +1,39 @@
+{
+  "source_id": "fama-practice",
+  "version": "1",
+  "title": "FAMA practice notebook",
+  "publisher": "FAMA Day 1 exercise",
+  "status": "demo",
+  "sections": [
+    {
+      "id": "harvest-labels",
+      "heading": "Harvest labels",
+      "text": "In this practice notebook, the harvest label records the plot code and basket number."
+    },
+    {
+      "id": "rainfall-log",
+      "heading": "Rainfall log",
+      "text": "The rainfall log has a blue cover. Each entry records the gauge reading and observation date."
+    },
+    {
+      "id": "seed-inventory",
+      "heading": "Seed inventory",
+      "text": "The seed inventory sheet lists packet count and the shelf number for each seed lot."
+    },
+    {
+      "id": "equipment-loans",
+      "heading": "Equipment loans",
+      "text": "The equipment loan card records the tool name, borrower and return date."
+    },
+    {
+      "id": "visitor-register",
+      "heading": "Visitor register",
+      "text": "The visitor register is kept at the entrance desk. Each visitor signs the attendance sheet."
+    },
+    {
+      "id": "delivery-receipts",
+      "heading": "Delivery receipts",
+      "text": "The delivery receipt links a dispatch number to the recipient and a signed copy."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+name: fama-day1
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: fama_day1
+      POSTGRES_USER: fama
+      POSTGRES_PASSWORD: ${FAMA_DB_PASSWORD:?Run the Day 1 database launcher}
+    volumes:
+      - day1_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fama -d fama_day1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  day1_pgdata: {}

@@ -1,0 +1,10 @@
+FAMA · Day 1 handoff
+Member and role:
+Command or manual steps I ran:
+What I expected:
+What actually happened (paste output or include a screenshot):
+Status: passed / failed / blocked
+One change I made, including file path:
+One thing a teammate can reproduce:
+Blocker or decision for Emmanuel:
+Next task I propose:
