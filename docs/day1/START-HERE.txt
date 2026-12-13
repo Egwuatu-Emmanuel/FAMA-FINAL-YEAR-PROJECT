@@ -1,0 +1,21 @@
+EMMANUEL | 01 • TEAM LEAD AND RAG
+Windows commands below use Python 3.14. If you have 3.12, use py -3.12 in their place. See TEAM-SETUP.txt for macOS and Linux.
+
+Today's result is one search you can demonstrate and one real-guide question you can check by hand. RAG means retrieval-augmented generation. Today you own retrieval.
+
+1. Read TEAM-SETUP.txt to open a terminal in the repository root. Run:
+   py -3.14 day1.py rag "What is on the harvest label?"
+   Look for status matched, chunk_id harvest-labels, and a passage mentioning the plot code and basket number.
+2. Try a price question:
+   py -3.14 day1.py rag "What is the price of maize in Kano today?"
+   Expect status no_match and an empty matches list. Price lookup is a separate feature.
+3. Open backend/app/services/advisory/day1.py and find retrieve(). Open data/corpus/day1/demo-guide.json beside it and compare the result to the harvest-labels section. Start the web demo in TEAM-SETUP.txt to open http://127.0.0.1:8000/demo-guide#harvest-labels.
+4. Run the full practice set:
+   py -3.14 day1.py qa
+   Expect 8/8 expected sections in the first five and 2/2 correct no-matches. Try your own paraphrase with the rag command. Record what happens even if it misses.
+5. With Person 6, open the candidate in evaluation/day1/review-candidate.csv. Pick a question the actual guide answers. Record its printed page or section and a short supporting phrase in evaluation/day1/real-guide-cases.csv. Review reuse terms and approval before adding material to the real corpus.
+   https://iita.org/iita-documents/guide-to-maize-production-in-northern-nigeria/
+
+Handoff: Save your output, one paraphrase result, and the real question with its location. Ask for the other five reports. Fill evaluation/day1/team-board.csv with passed, failed or blocked and name the database engine Person 4 used.
+
+For Day 2: Give me the completed board, evidence of any failure and the guide approval decision.

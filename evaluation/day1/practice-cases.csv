@@ -1,0 +1,11 @@
+case_id,question,expected_chunk_id
+D01,What is on the harvest label?,harvest-labels
+D02,Where do the plot code and basket number go?,harvest-labels
+D03,Which book contains the gauge reading?,rainfall-log
+D04,Which colour cover does the rainfall log have?,rainfall-log
+D05,Where is packet count entered for a seed lot?,seed-inventory
+D06,Which card gives the borrower and tool name?,equipment-loans
+D07,Where is the visitor attendance sheet kept?,visitor-register
+D08,Where can I find the signed delivery receipt?,delivery-receipts
+D09,What is the price of maize in Kano today?,
+D10,Will it rain next Friday in Zaria?,
