@@ -1,0 +1,10 @@
+FAMA · Day 1 handoff
+Member and role:Jeremiah Atar Dyep, testing, source checking and evaluation
+Command or manual steps I ran:python day1.py qa; then I read the practice notebook myself and answered D01-D10 without looking at the answer key
+What I expected:8/8 supported questions found, 2/2 correct no-matches
+What actually happened:8/8 and 2/2, all 10 cases PASS
+Status: passed
+One change I made, including file path:added evaluation/person6-notes.md with my independent answers and comparison
+One thing a teammate can reproduce:run python day1.py qa in the project folder and compare with day1-offline.csv
+Blocker or decision for Emmanuel:Python 3.13 installed instead of 3.12; the offline check worked, but I need 3.12 for setup/serve. Practice check only; final study needs held-out questions.
+Next task I propose:install Python 3.12, run the live check (qa-live), then review the IITA guide with Emmanuel
