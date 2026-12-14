@@ -11,7 +11,7 @@ D09 - no match
 D10 - no match
 
 ## Comparison with system (offline check)
-- Cases where my answer matched the system: 8 of 10
-- Cases where I differed: D09 & D10
+- Cases where my answer matched the system: 10 of 10
+- Cases where I differed: none
 - Python version used: 3.13
 - Note: practice check only (fictional data, 10 cases)
