@@ -1,2 +1,11 @@
 case_id,language,question,answerability,expected_source_id,expected_version,printed_page_or_section,short_supporting_phrase,reviewer
-R01,en,,,,,,,
+R01,en,What colour does the maize silk turn when fresh maize is ready to harvest?,answerable,iita-maize-ng-2020,Revised edition 2020,14,silk has turned brown,JAD
+R02,en,When should I harvest maize for dry grain?,answerable,iita-maize-ng-2020,Revised edition 2020,14,grain is dry enough,JAD
+R03,en,What is the optimal temperature for germination?,answerable,iita-maize-ng-2020,Revised edition 2020,2,around 18 °C,JAD
+R04,en,What rainfall range is adequate for maize?,answerable,iita-maize-ng-2020,Revised edition 2020,2,480–880 mm,JAD
+R05,en,Where can I renew my passport?,unanswerable,,,,,JAD
+R06,en,Who won the football championship yesterday?,unanswerable,,,,,JAD
+R07,en,Who does the guide aim to assist with maize productivity?,answerable,iita-maize-ng-2020,Revised edition 2020,1,extension personnel and smallholder farmers,JAD
+R08,en,Which pests are the major storage pests of maize?,answerable,iita-maize-ng-2020,Revised edition 2020,16,grain weevils,JAD
+R09,en,Where can the maize crop be dried in humid zones?,answerable,iita-maize-ng-2020,Revised edition 2020,14,traditional ventilated granary,JAD
+R10,en,What is today's maize price at Wuse Market in Abuja?,unanswerable,,,,,JAD
