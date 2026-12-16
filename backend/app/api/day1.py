@@ -3,11 +3,13 @@ from html import escape
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.app.services.advisory.day1 import ROOT, load_guide, retrieve
+from backend.app.services.advisory.maize import GuideUnavailable, load_index, pdf_for
+from backend.app.services.advisory.maize import retrieve as search_maize
 
 app = FastAPI(title="FAMA Day 1", version="0.1")
 
@@ -29,6 +31,27 @@ def search(request: RetrievalRequest):
     if not question:
         raise HTTPException(422, "Enter a question.")
     return retrieve(question)
+
+
+@app.post("/api/day2/retrieve")
+def review_guide(request: RetrievalRequest):
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(422, "Enter a question.")
+    try:
+        return search_maize(question)
+    except GuideUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.get("/api/day2/guide.pdf")
+def guide_pdf():
+    try:
+        source = load_index()["source"]
+    except GuideUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return FileResponse(pdf_for(source["sha256"]), media_type="application/pdf",
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/demo-guide", response_class=HTMLResponse)
