@@ -2,11 +2,32 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './day1.css';
 
+const guides = {
+  practice: {label: 'Practice notebook', url: '/api/retrieve', mode: 'practice',
+             sample: 'What is on the harvest label?'},
+  maize: {label: 'IITA maize guide · review', url: '/api/day2/retrieve', mode: 'iita_review',
+          sample: 'What colour does the maize silk turn when fresh maize is ready to harvest?'}
+};
+
 function PassageSearch() {
-  const [question, setQuestion] = useState('What is on the harvest label?');
+  const [selection, setSelection] = useState('practice');
+  const [question, setQuestion] = useState(guides.practice.sample);
   const [matches, setMatches] = useState([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const guide = guides[selection];
+
+  function clearResults() {
+    setMessage('');
+    setMatches([]);
+  }
+
+  function selectGuide(event) {
+    const key = event.target.value;
+    setSelection(key);
+    setQuestion(guides[key].sample);
+    clearResults();
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -15,16 +36,21 @@ function PassageSearch() {
     setMatches([]);
     setMessage('Searching…');
     try {
-      const response = await fetch('/api/retrieve', {
+      const response = await fetch(guide.url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: question.trim(), channel: 'web', language: 'en' })
+        body: JSON.stringify({question: question.trim(), channel: 'web', language: 'en'})
       });
-      if (!response.ok) throw new Error('API error');
+      if (response.status === 503) {
+        setMessage('Guide unavailable. Ask the team lead to check the local PDF import.');
+        return;
+      }
+      if (!response.ok) throw new Error('Request failed');
       const data = await response.json();
+      if (data.mode !== guide.mode || !Array.isArray(data.matches)) throw new Error('Unexpected response');
       setMatches(data.matches);
-      setMessage(data.matches.length ? 'Matching passages' : 'No matching passage in the practice notebook.');
+      setMessage(data.matches.length ? 'Matching passages' : 'No matching passage in this source.');
     } catch {
-      setMessage('Could not reach the search service. Start the FAMA backend and try again.');
+      setMessage('Could not reach the search service. Check the backend and try again.');
     } finally {
       setBusy(false);
     }
@@ -32,18 +58,33 @@ function PassageSearch() {
 
   return <main>
     <header><span className="brand">FAMA</span><span>Farmer Advisory and Market Assistant</span></header>
-    <h1>Search the practice notebook</h1>
-    <p className="intro">Day 1 uses fictional notebook entries to test how a farmer finds and checks a source.</p>
+    <h1>Search a farming guide</h1>
     <form onSubmit={submit}>
+      <label htmlFor="guide">Source</label>
+      <select id="guide" onChange={selectGuide} value={selection} disabled={busy}>
+        {Object.entries(guides).map(([key, item]) =>
+          <option key={key} value={key}>{item.label}</option>)}
+      </select>
+      <p className="intro">{selection === 'maize'
+        ? 'For team review. Check each passage on the cited PDF page.'
+        : 'This notebook contains fictional entries for testing.'}</p>
       <label htmlFor="question">Your question</label>
-      <textarea id="question" required maxLength={500} rows="2" value={question}
-        onChange={e => setQuestion(e.target.value)} disabled={busy} />
-      <button disabled={busy || !question.trim()}>Find passages</button>
+      <textarea id="question" required maxLength={500} rows="3" value={question}
+        onChange={event => {
+          setQuestion(event.target.value);
+          clearResults();
+        }} disabled={busy} />
+      <button disabled={busy || !question.trim()}>{selection === 'maize' ? 'Search maize guide' : 'Find passages'}</button>
     </form>
     <p role="status">{message}</p>
-    {matches.map(item => <article key={item.chunk_id}>
-      <h2>{item.heading}</h2><p>{item.text}</p>
-      <a href={item.source.url}>Open source · {item.source.title} / {item.source.section}</a>
+    {matches.map(({chunk_id, heading, text, source}) => <article key={chunk_id}>
+      <h2>{heading}</h2><p>{text}</p>
+      {selection === 'maize' ? <>
+        <p className="citation">{source.title} · {source.publisher} · {source.version}</p>
+        <a href={source.url} target="_blank" rel="noreferrer">
+          Open printed page {source.printed_page} (PDF page {source.pdf_page})
+        </a>
+      </> : <a href={source.url}>Open source · {source.title} / {source.section}</a>}
     </article>)}
   </main>;
 }
