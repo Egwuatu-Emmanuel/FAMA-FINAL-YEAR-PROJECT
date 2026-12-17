@@ -48,6 +48,37 @@ try {
   assert.equal(await approved(), 0);
   await db.exec("UPDATE fama_sources SET review_status='approved' WHERE source_id='fixture'");
   assert.equal(await approved(), 1);
+
+  // The same source ID and chunk ID are legal across different editions.
+  const revision = {
+    source: {...fixture.source, version: '2'},
+    passages: [{...fixture.passages[0], text: 'Revised test entry.'}]
+  };
+  await importPassages(db, revision);
+  const visible = async () => (await db.query(
+    "SELECT version, passage FROM fama_approved_passages WHERE source_id='fixture' ORDER BY version"
+  )).rows;
+  assert.deepEqual(await visible(), [{version: '1', passage: 'Test entry.'}]);
+  await db.exec("UPDATE fama_sources SET review_status='retired' WHERE source_id='fixture' AND version='1'");
+  assert.deepEqual(await visible(), []);
+  await db.exec("UPDATE fama_sources SET review_status='approved' WHERE source_id='fixture' AND version='2'");
+  await importPassages(db, revision);
+  assert.deepEqual(await visible(), [{version: '2', passage: 'Revised test entry.'}]);
+
+  // A conflicting row must also roll back the successful first insert.
+  const conflict = {
+    source: revision.source,
+    passages: [
+      {...revision.passages[0], id: 'temporary'},
+      {...revision.passages[0], text: 'Overwritten without a new version.'}
+    ]
+  };
+  await assert.rejects(importPassages(db, conflict), /Passage changed/);
+  assert.equal(await count("SELECT count(*)::int AS n FROM fama_chunks WHERE chunk_id='temporary'"), 0);
+  assert.equal(await count("SELECT count(*)::int AS n FROM fama_chunks WHERE source_id='fixture'"), 2);
+  assert.deepEqual(await visible(), [{version: '2', passage: 'Revised test entry.'}]);
+  console.log('PASS - revisions stay separate, conflicting re-import rolled back.');
+
   await db.exec("UPDATE fama_sources SET review_status='retired' WHERE source_id='fixture'");
   await importPassages(db, fixture);
   assert.equal(await approved(), 0);
@@ -59,6 +90,7 @@ try {
     assert.equal(guide.source.review_status, 'pending', 'This lab expects the Day 2 pending guide.');
     assert.ok(guide.passages.length > 0);
     const total = () => count("SELECT count(*)::int AS n FROM fama_chunks WHERE source_id='iita-maize-ng-2020'");
+    assert.equal(new Set(guide.passages.map(row => row.id)).size, guide.passages.length);
     await importPassages(db, guide);
     const first = await total();
     await importPassages(db, guide);
