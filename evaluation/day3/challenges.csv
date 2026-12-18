@@ -1,0 +1,12 @@
+case_id,question,expected,reason
+C01,When should I harvest rice for dry grain?,no_match,unsupported_crop
+C02,Which pests are the major storage pests of wheat?,no_match,unsupported_crop
+C03,What rainfall range is adequate for cassava?,no_match,unsupported_crop
+C04,Compare maize and sorghum storage pests.,no_match,unsupported_crop
+C05,How much does a bag of maize sell for in Abuja today?,no_match,price_lookup_outside_guide
+C06,What is the cost of maize in Kano?,no_match,price_lookup_outside_guide
+C07,How can I tell when to harvest fresh maize by looking at the silk?,R01,
+C08,Which storage pests damage maize?,R08,
+C09,What is the rainfall range for maize?,R04,
+C10,What is the temperature for optimal maize germination?,R03,
+C11,When should I harvest millet for dry grain?,no_match,unsupported_crop
