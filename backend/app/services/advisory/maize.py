@@ -75,13 +75,48 @@ def terms(text):
     return result
 
 
+# This local review collection covers maize only. Decline mixed-crop comparisons
+# until the corpus can supply evidence for every crop in the question.
+OTHER_CROPS = frozenset("""
+rice paddy cassava wheat yam yams millet sorghum groundnut groundnuts
+peanut peanuts soybean soybeans soya soy cowpea cowpeas bean beans
+tomato tomatoes potato potatoes pepper peppers cocoa cotton plantain
+plantains banana bananas okra onion onions sugarcane barley oats cucumber cucumbers
+""".split())
+
+
+def outside_scope(question):
+    text = " ".join(question.casefold().split())
+    if re.search(r"\b(?:prices?|costs?|market rates?|naira|sell for|selling for)\b", text):
+        return "price_lookup_outside_guide"
+    if set(re.findall(r"[a-z]+", text)) & OTHER_CROPS:
+        return "unsupported_crop"
+    return None
+
+
+def phrase_bonus(question, passage):
+    """Reward adjacent words and direct definitions in the original passage."""
+    tokens = re.findall(r"[a-z0-9]+", question.casefold())
+    pairs = {a + " " + b for a, b in zip(tokens, tokens[1:])
+             if a not in STOP and b not in STOP}
+    text = " " + " ".join(re.findall(r"[a-z0-9]+", passage.casefold())) + " "
+    score = 0
+    for pair in pairs:
+        phrase = " " + pair + " "
+        if phrase in text:
+            score += 3
+            if tokens[0] in {"what", "which", "who"}:
+                if re.search(re.escape(phrase) + r"(?:of \w+ )?(?:are|is|include|includes) ", text):
+                    score += 1
+    return score
+
+
 def retrieve(question):
     index = load_index()
     meta = index["source"]
-    # A static production manual cannot supply a current market quote.
-    if re.search(r"\b(?:prices?|costs?|market rates?)\b", question, re.IGNORECASE):
-        return {"mode": "iita_review", "status": "no_match", "matches": [],
-                "reason": "price_lookup_outside_guide"}
+    reason = outside_scope(question)
+    if reason:
+        return {"mode": "iita_review", "status": "no_match", "matches": [], "reason": reason}
     query = terms(question)
     passages = index["passages"]
     words = [(terms(p["text"]), terms(p["section"])) for p in passages]
@@ -93,6 +128,7 @@ def retrieve(question):
             continue
         score = sum(math.log1p(len(passages) / counts[t]) * (1 if t in body else 0.3)
                     for t in sorted(hits))
+        score += phrase_bonus(question, passage["text"])
         source = {k: meta[k] for k in ("source_id", "version", "title", "publisher", "review_status")}
         source.update(section=passage["section"], printed_page=passage["printed_page"],
                       pdf_page=passage["pdf_page"], url=f"/api/day2/guide.pdf#page={passage['pdf_page']}")
