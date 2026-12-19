@@ -9,6 +9,11 @@ const guides = {
           sample: 'What colour does the maize silk turn when fresh maize is ready to harvest?'}
 };
 
+const notes = {
+  unsupported_crop: 'This guide covers maize only. Please ask about maize.',
+  price_lookup_outside_guide: 'The guide has no live market prices. Try a maize production question.'
+};
+
 function PassageSearch() {
   const [selection, setSelection] = useState('practice');
   const [question, setQuestion] = useState(guides.practice.sample);
@@ -40,6 +45,10 @@ function PassageSearch() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({question: question.trim(), channel: 'web', language: 'en'})
       });
+      if (response.status === 404 || response.status === 405) {
+        setMessage('Search route missing. Check the backend branch and restart the server.');
+        return;
+      }
       if (response.status === 503) {
         setMessage('Guide unavailable. Ask the team lead to check the local PDF import.');
         return;
@@ -48,7 +57,8 @@ function PassageSearch() {
       const data = await response.json();
       if (data.mode !== guide.mode || !Array.isArray(data.matches)) throw new Error('Unexpected response');
       setMatches(data.matches);
-      setMessage(data.matches.length ? 'Matching passages' : 'No matching passage in this source.');
+      setMessage(data.matches.length ? 'Matching passages'
+        : notes[data.reason] || 'No matching passage in this source.');
     } catch {
       setMessage('Could not reach the search service. Check the backend and try again.');
     } finally {
@@ -74,16 +84,27 @@ function PassageSearch() {
           setQuestion(event.target.value);
           clearResults();
         }} disabled={busy} />
-      <button disabled={busy || !question.trim()}>{selection === 'maize' ? 'Search maize guide' : 'Find passages'}</button>
+      <div className="actions">
+        <button type="submit" disabled={busy || !question.trim()}>{busy ? 'Searching…'
+          : selection === 'maize' ? 'Search maize guide' : 'Find passages'}</button>
+        <button className="sample" type="button" disabled={busy} onClick={() => {
+          setQuestion(guide.sample);
+          clearResults();
+        }}>{selection === 'maize' ? 'Try the silk question' : 'Restore example'}</button>
+      </div>
     </form>
-    <p role="status">{message}</p>
+    <p className={matches.length ? "status" : "status info"} role="status">{message}</p>
     {matches.map(({chunk_id, heading, text, source}) => <article key={chunk_id}>
       <h2>{heading}</h2><p>{text}</p>
       {selection === 'maize' ? <>
         <p className="citation">{source.title} · {source.publisher} · {source.version}</p>
-        <a href={source.url} target="_blank" rel="noreferrer">
+        <a href={source.url + '&view=FitH'} target="_blank" rel="noreferrer">
           Open printed page {source.printed_page} (PDF page {source.pdf_page})
         </a>
+        <details><summary>Page help</summary>
+          If the viewer opens on the cover, go to PDF page {source.pdf_page}.
+          Check the number printed on the page is {source.printed_page}. Choose Fit to width if needed.
+        </details>
       </> : <a href={source.url}>Open source · {source.title} / {source.section}</a>}
     </article>)}
   </main>;
