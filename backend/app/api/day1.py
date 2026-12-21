@@ -11,7 +11,7 @@ from backend.app.services.advisory.day1 import ROOT, load_guide, retrieve
 from backend.app.services.advisory.maize import GuideUnavailable, load_index, pdf_for
 from backend.app.services.advisory.maize import retrieve as search_maize
 
-app = FastAPI(title="FAMA Day 1", version="0.1")
+app = FastAPI(title="FAMA guide review", version="0.3")
 
 
 class RetrievalRequest(BaseModel):
@@ -42,6 +42,26 @@ def review_guide(request: RetrievalRequest):
         return search_maize(question)
     except GuideUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
+
+
+@app.get("/api/day3/guide-status")
+def guide_status():
+    """Report which review index is loaded, without exposing paths or guide text."""
+    try:
+        index = load_index()
+    except GuideUnavailable as exc:
+        raise HTTPException(503, "Guide unavailable. Check the local import.") from exc
+    source = index["source"]
+    rows = index["passages"]
+    return {
+        "mode": "iita_review",
+        "ready": True,
+        "source_id": source["source_id"],
+        "version": source["version"],
+        "review_status": source["review_status"],
+        "passage_count": len(rows),
+        "page_count": len({p["printed_page"] for p in rows}),
+    }
 
 
 @app.get("/api/day2/guide.pdf")
