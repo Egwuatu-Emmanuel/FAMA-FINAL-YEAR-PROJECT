@@ -1,0 +1,41 @@
+name: fama-release
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: fama
+      POSTGRES_USER: fama
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a long URL-safe password}
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fama -d fama"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+  web:
+    build: .
+    environment:
+      FAMA_MODE: production
+      FAMA_DATABASE_URL: postgresql://fama:${DB_PASSWORD}@db:5432/fama
+      FAMA_ORIGIN: ${FAMA_ORIGIN:?Set HTTPS origin}
+      FAMA_SECRET: ${FAMA_SECRET:?Set a long random secret}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      FAMA_CHAT_MODEL: ${FAMA_CHAT_MODEL:-gpt-4.1-mini}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      FAMA_CALL_NUMBER: ${FAMA_CALL_NUMBER:-}
+      FAMA_PRICE_FEED: ${FAMA_PRICE_FEED:-}
+      FAMA_PRICE_SOURCE: ${FAMA_PRICE_SOURCE:-}
+      FAMA_PRICE_DAYS: ${FAMA_PRICE_DAYS:-45}
+      FAMA_THRESHOLD: ${FAMA_THRESHOLD:-0.58}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:8080:8000"]
+    restart: unless-stopped
+volumes:
+  records:

@@ -1,0 +1,2 @@
+-r requirements-day1.txt
+cryptography>=46.0.5,<52
