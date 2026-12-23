@@ -1,0 +1,15 @@
+case_id,question,reason,page,phrase
+D01,What rainfall range is adequate for watermelon?,unsupported_crop,,
+D02,Which pests are the major storage pests of sesame?,unsupported_crop,,
+D03,When should I harvest sunflower for dry grain?,unsupported_crop,,
+D04,Compare maize and watermelon row spacing.,unsupported_crop,,
+D05,How much is a bag of maize in Abuja today?,price_lookup_outside_guide,,
+D06,How much for a sack of maize in Kano?,price_lookup_outside_guide,,
+D07,How much are two baskets of maize?,price_lookup_outside_guide,,
+D08,What spacing should I use between maize rows?,,10,2 plants per stand
+D09,How far apart should I plant maize rows?,,10,2 plants per stand
+D10,What is the recommended spacing for planting maize?,,10,2 plants per stand
+D11,Which storage pests damage maize?,,16,grain weevils
+D12,What colour does the maize silk turn when fresh maize is ready to harvest?,,14,silk has turned brown
+D13,What rainfall range is adequate for pumpkins?,unsupported_crop,,
+D14,What row distance should I use for maize?,,10,2 plants per stand
