@@ -17,14 +17,14 @@ def post(url, key, data, timeout=5):
         return json.loads(response.read(5_000_000))
 
 
-def embeddings(texts):
+def embeddings(texts, timeout=15):
     if not OPENAI:
         return [None]*len(texts)
     vectors = []
     for start in range(0, len(texts), 32):
         batch = texts[start:start+32]
         data = post("https://api.openai.com/v1/embeddings", OPENAI,
-                    dict(model=MODEL, input=batch, dimensions=768), 15)["data"]
+                    dict(model=MODEL, input=batch, dimensions=768), timeout)["data"]
         ordered = sorted(data, key=lambda d:d["index"])
         if [d["index"] for d in ordered] != list(range(len(batch))):
             raise ValueError("Incomplete embeddings")
@@ -41,7 +41,7 @@ def rerank(query, rows):
         return None
     data = post("https://api.cohere.com/v2/rerank", COHERE, dict(
         model=os.getenv("FAMA_RERANK_MODEL", "rerank-v3.5"), query=query,
-        documents=[r["body"] for r in rows], top_n=min(5,len(rows))), 3)
+        documents=[r["body"] for r in rows], top_n=min(5,len(rows))), 2)
     return {r["index"]:float(r["relevance_score"]) for r in data["results"]}
 
 
@@ -60,5 +60,5 @@ def generate(query, language, rows):
                               question=query, sources=[dict(id=r["id"],text=r["body"]) for r in rows]))
     result = post("https://api.openai.com/v1/chat/completions", OPENAI, dict(
         model=os.getenv("FAMA_CHAT_MODEL","gpt-4.1-mini"), response_format={"type":"json_object"},
-        messages=[dict(role="system",content=instructions),dict(role="user",content=content)]), 6)
+        messages=[dict(role="system",content=instructions),dict(role="user",content=content)]), 5)
     return json.loads(result["choices"][0]["message"]["content"])["claims"]

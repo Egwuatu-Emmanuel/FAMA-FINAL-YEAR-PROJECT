@@ -55,7 +55,8 @@ export function Market({ctx,login}){
   </select></label>
  }
  async function submit(e){
-  e.preventDefault();wait(true);fail('');ok('')
+  e.preventDefault();if(!report||busy||ctx.user?.role!=='farmer')return
+  wait(true);fail('');ok('')
   let form=e.target
   try{await api('reports',{commodity:c,unit:u,state:s,market:m,...Object.fromEntries(new FormData(form))})
    ok('Report sent for moderation. It will appear only after approval.');form.reset()}

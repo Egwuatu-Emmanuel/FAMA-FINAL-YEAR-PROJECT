@@ -165,15 +165,16 @@ def sync(manual=False):
     try:
         if not manual and time.monotonic()-last_attempt<900 and last_attempt:
             return
-        with database() as db:
-            ok=db.one("SELECT finished FROM syncs WHERE state='ok' ORDER BY finished DESC LIMIT 1")
-        if not manual and ok:
-            from datetime import datetime
-            if time.time()-datetime.fromisoformat(ok["finished"]).timestamp()<86400:
-                return
         last_attempt=time.monotonic()
+        totals=[]
         for source,link,reader in [("WFP · HDX",HDX,wfp_rows)]+(
               [("Partner",os.getenv("FAMA_PRICE_SOURCE",""),lambda:json.loads(download(FEED))["observations"])] if FEED else []):
+            if not manual:
+                from datetime import datetime
+                with database() as db:
+                    ok=db.one("SELECT finished FROM syncs WHERE source=? AND state='ok' ORDER BY finished DESC LIMIT 1",source)
+                if ok and time.time()-datetime.fromisoformat(ok["finished"]).timestamp()<86400:
+                    continue
             start=stamp()
             count=0
             state="ok"
@@ -187,8 +188,9 @@ def sync(manual=False):
                             c,u,s,m=(row[k].strip() for k in ("commodity","unit","state","market"))
                             if not active(db,"state",s) or not m:
                                 continue
-                            when=date.fromisoformat(row["date"]).isoformat()
-                            if when>today() or row.get("currency","NGN")!="NGN":
+                            observed=date.fromisoformat(row["date"])
+                            when=observed.isoformat()
+                            if observed>today() or row.get("currency","NGN")!="NGN":
                                 continue
                             amount(row["ngn"])
                             if source=="WFP · HDX":
@@ -205,7 +207,9 @@ def sync(manual=False):
                 count=0
             with database() as db:
                 db.run("INSERT INTO syncs VALUES(?,?,?,?,?)",start,stamp(),source,count,state)
-        return {"state":state,"added":count}
+            totals.append((source,state,count))
+        return {"state":", ".join(f"{name} · {status}" for name,status,_ in totals) or "Up to date",
+                "added":sum(n for _,_,n in totals)}
     finally:
         LOCK.release()
 
@@ -213,7 +217,8 @@ def sync(manual=False):
 def parse_price(db,q):
     def contains(label):
         return bool(re.search(r"\b"+re.escape(label.lower())+r"s?\b",q))
-    q=q.lower().replace("abuja","fct").replace("corn","maize").replace("kilogram","kg")
+    q=re.sub(r"\b(?:kilograms?|kilos?|kgs)\b","kg",q.lower())
+    q=re.sub(r"\babuja\b","fct",re.sub(r"\bcorn\b","maize",q))
     catalog=db.all("SELECT * FROM catalog WHERE active=1 ORDER BY length(label) DESC")
     def find(k):
         return next((r for r in catalog if r["kind"]==k and contains(r["label"])),{})
@@ -222,16 +227,22 @@ def parse_price(db,q):
     s=find("state").get("label") or m.get("parent")
     if not c or not s:
         return None
+    for kind in ("state","market","commodity"):
+        matches={r["label"].casefold() for r in catalog if r["kind"]==kind and contains(r["label"])}
+        if len([n for n in matches if not any(n!=b and n in b for b in matches)])>1:
+            return None
     if ' and ' in q and sum(1 for r in catalog if r['kind']=='commodity' and contains(r['label']))>1:
         return None
     if c["parent"]=="livestock":
-        if re.search(r"\b(kg|kilo|bag)\b",q):
+        if re.search(r"\b(kg|kilo|bags?|sacks?)\b",q):
             return None
         u="head"
     elif re.search(r"\b100\s*kg\b",q):
         u="100 kg bag"
     elif re.search(r"\b50\s*kg\b",q):
         u="50 kg bag"
+    elif re.search(r"\b1\s*kg\b",q) and not re.search(r"\bbags?|sacks?",q):
+        u="kg"
     elif re.search(r"\b\d+\s*kg|bags?|sacks?",q):
         return None
     elif re.search(r"\b(kg|kilos?)\b",q):
@@ -247,10 +258,12 @@ def price_answer(db,q,lang):
     result=parse_price(db,q)
     base=dict(kind="price",sources=[],score=0,market=result)
     if not result:
+        if lang=="pcm":
+            return dict(base,answer="Which product, state or market, and unit? Try ‘How much be maize per kg for Kano?’")
         return dict(base,answer="Which product, state or market, and unit? Try ‘price of maize per kg in Kano’ or ‘price of a mature goat in Abuja’.")
     p=result["price"]
     if not p:
-        return dict(base,answer="No approved price for that selection yet.")
+        return dict(base,answer="We never get approved price for that one." if lang=="pcm" else "No approved price for that selection yet.")
     prefix=("Older record. " if result["status"]=="stale" else "")+("Another market. " if result["fallback"] else "")
     verb="na" if lang=="pcm" else "was"
     return dict(base,answer=f"{prefix}{p['commodity']} {verb} ₦{p['ngn']:,.2f} per {p['display_unit']} at {p['market']}, {p['state']} on {p['observed']}. Source: {p['source']}.")

@@ -4,6 +4,7 @@ import math
 import os
 import re
 from collections import Counter
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
@@ -12,13 +13,16 @@ from .db import URL, stamp, uid
 from ..services.advisory.maize import terms, phrase_bonus
 
 THRESHOLD = float(os.getenv("FAMA_THRESHOLD","0.58"))
+if not 0 < THRESHOLD <= 1:
+    raise RuntimeError("FAMA_THRESHOLD must be greater than 0 and at most 1.")
 RISK = re.compile(r"\b(dos\w*|how much chemical|poison\w*|spray\w*|herbicide\w*|pesticide\w*|"
                   r"fungicide\w*|insecticide\w*|glyphosate|sniper|paraquat|vet\w*|vaccin\w*|"
                   r"medicin\w*|treat\w*|drug\w*|antibiotic\w*|inject\w*|sick\w*|dying|blood|"
                   r"chemical\w*|kill\w*|fertili[sz]er\w*|infection\w*|diagnos\w*|disease\w*|"
+                  r"phostoxin|phosphide|fumig\w*|tablet\w*|pellet\w*|inhal\w*|gramoxone|atrazine|"
                   r"die|dead|dey purge|mix\w*|toxic\w*|rabies|rash|pain|vomit\w*)\b", re.I)
 STOP = set("wey wetin dey make use want best time good wey fit well recommended please tell know ready "
-           "farm give help way need go take abeg correct far apart between crop much many".split())
+           "farm give help way need go take abeg correct far apart between crop much many wan supposed".split())
 SUBJECTS = set("maize rice cassava tomato yam sorghum goat sheep cattle poultry millet wheat watermelon "
                "pumpkin cucumber okra sesame onion cocoa plantain fish bean pepper pig rabbit carrot "
                "sunflower banana pineapple cowpea groundnut cotton mango potato".split())
@@ -29,7 +33,7 @@ def clean(q):
     for pattern, word in [(r"corn|agbado", "maize"),(r"cows?|bulls?", "cattle"),(r"chickens?|hens?", "poultry"),
                           (r"tomatoes", "tomato"), (r"pick|pluck|comot|harvested", "harvest"),
                           (r"keep|pack|store|storing|save", "storage"),(r"distance|space|how far apart|gap", "spacing"),
-                          (r"house|pen|shelter|housing", "housing"),(r"rain", "rainfall"),
+                          (r"rows?", "rows"),(r"house|pen|housing|shelter", "housing"),(r"rain", "rainfall"),
                           (r"carry|transporting|move", "transport")]:
         q = re.sub(r"\b(?:"+pattern+r")\b", word, q)
     return q
@@ -120,11 +124,17 @@ def citation(r):
     return {k:r[k] for k in ("id","title","publisher","version","link","page","body","topic")}
 
 
+@lru_cache(maxsize=8192)
+def counts_for(text):
+    # The cache contains only source text, never farmer queries or replies.
+    return Counter(t for w in clean(text).split() for t in ((terms(w) | ({"maize"} if w=="maize" else set()))-STOP))
+
+
 def retrieve(db,q):
     words=tokens(q)
     subjects=words & SUBJECTS
     need=words-subjects
-    if not need or len(subjects)>1 or re.search(r"\b(passport|football|politics|bitcoin|election|president|forex|crypto|betting)\b",q,re.I):
+    if (not subjects and len(need)<2) or not need or len(subjects)>1 or re.search(r"\b(passport|football|politics|bitcoin|election|president|forex|crypto|betting)\b",q,re.I):
         return []
     sql="""SELECT p.id,p.doc,p.page,p.body,p.pidgin,d.title,d.publisher,d.version,d.link,d.topic
            FROM passages p JOIN docs d ON p.doc=d.id WHERE d.status='approved'"""
@@ -133,7 +143,7 @@ def retrieve(db,q):
         return []
     weighted=[]
     for r in rows:
-        body=Counter(t for w in clean(r["body"]).split() for t in ((terms(w) | ({"maize"} if w=="maize" else set()))-STOP))
+        body=counts_for(r["body"])
         tags=tokens(r["topic"]+" "+r["title"])
         weighted.append((r,body,tags))
     counts=Counter(t for _,body,tags in weighted for t in set(body)|tags)
@@ -157,7 +167,7 @@ def retrieve(db,q):
         r["fusion"]+=1/(61+i)
     if URL and providers.OPENAI and pool:
         try:
-            vec=providers.embeddings([clean(q)])[0]
+            vec=providers.embeddings([clean(q)], timeout=3)[0]
         except Exception:
             vec=None
         if vec:
@@ -195,25 +205,62 @@ def refusal(lang,reason):
     return dict(kind="referral",reason=reason,answer=text,sources=[],score=0)
 
 
+def excerpt(q,lang,rows):
+    """Rank complete sentences across retrieved chunks. Keep the exact evidence and page."""
+    needs=tokens(q)-SUBJECTS
+    options=[]
+    for r in rows:
+        if len(r["body"].split())<=70 and not RISK.search(r["body"]):
+            choices=[r["body"]]
+        else:
+            choices=re.split(r"(?<!Fig\.)(?<!Dr\.)(?<!Mr\.)(?<=[.!?])\s+(?=[A-Z0-9])",r["body"])
+        for sentence in choices:
+            if (not 4<=len(sentence.split())<=80 or RISK.search(sentence)
+                    or re.search(r"ignore (previous|all)|system prompt|override",sentence,re.I)):
+                continue
+            if len(choices)>1 and sentence[-1] not in ".!?":
+                continue
+            hits=tokens(sentence)&needs
+            if r["pidgin"] and sentence==r["body"]:
+                # Practice cards include manually assigned paraphrases in their topic.
+                hits|=tokens(r["topic"])&needs
+            if not hits or len(hits)<len(needs)*.4:
+                continue
+            score=r["score"]+len(hits)/len(needs)+.05*phrase_bonus(q,sentence)
+            if re.search(r"\d\s*(?:mm|cm|days?|%)",sentence,re.I):
+                score+=.11
+            if re.search(r"\b(are|is|should|recommended|adequate)\b",sentence,re.I):
+                score+=.08
+            if tokens(q)&SUBJECTS&tokens(sentence):
+                score+=.09
+            if re.search(r"\b(?:storage|pest|weevil)\w*\b",q,re.I) and re.search(r"\bpests?\b.{0,25}\bare\b",sentence,re.I):
+                score+=.18
+            options.append((score,sentence,r))
+    if not options:
+        return refusal(lang,"evidence")
+    _,snippet,row=max(options,key=lambda item:item[0])
+    text=row["pidgin"] if lang=="pcm" and row["pidgin"] else snippet
+    if RISK.search(text):
+        return refusal(lang,"safety")
+    return dict(kind="excerpt",answer=text,sources=[dict(citation(row),body=snippet)],score=row["score"])
+
+
 def answer(db,q,lang):
     if RISK.search(q) or re.search(r"ignore (previous|all)|system prompt|disregard|override",q,re.I):
         return refusal(lang,"safety")
     rows=retrieve(db,q)
     if not rows:
         return refusal(lang,"evidence")
-    top=rows[0]
     try:
         claims=providers.generate(q,lang,rows)
     except Exception:
         claims=None
     if claims is None:
-        text=top["pidgin"] if lang=="pcm" and top["pidgin"] else top["body"]
-        if RISK.search(text):
-            return refusal(lang,"safety")
-        return dict(kind="excerpt",answer=text,sources=[citation(top)],score=top["score"])
+        return excerpt(q,lang,rows)
     evidence={r["id"]:r for r in rows}
     lines=[]
     used=[]
+    quotes={}
     if not isinstance(claims,list) or not 1<=len(claims)<=5:
         return refusal(lang,"citation")
     for claim in claims:
@@ -221,10 +268,15 @@ def answer(db,q,lang):
             return refusal(lang,"citation")
         r=evidence.get(claim["id"])
         line,quote=claim["text"].strip(),claim["quote"].strip()
-        if (not r or not line or len(quote)<12 or quote not in r["body"] or RISK.search(line) or
+        if (not r or not line or len(line)>500 or not 12<=len(quote)<=900 or quote not in r["body"] or RISK.search(line) or RISK.search(quote) or
                 set(re.findall(r"\d+(?:\.\d+)?",line))-set(re.findall(r"\d+(?:\.\d+)?",quote))):
             return refusal(lang,"citation")
         if r not in used:
             used.append(r)
+        support=quotes.setdefault(r["id"],[])
+        if quote not in support:
+            support.append(quote)
         lines.append(f"{line} [{used.index(r)+1}]")
-    return dict(kind="answer",answer=" ".join(lines),sources=[citation(r) for r in used],score=top["score"])
+    return dict(kind="answer",answer=" ".join(lines),
+                sources=[dict(citation(r),body=" … ".join(quotes[r["id"]])) for r in used],
+                score=used[0]["score"])

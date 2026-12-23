@@ -79,7 +79,7 @@ def main():
     print("Local service p95 in ms, 20 workers, 72 calls",timings[math.ceil(.95*len(timings))-1])
     print("Development samples only. No external models or networks. Results in",output)
     failed=[r for r in results if not r[3]]
-    if failed or correct!=found:
+    if failed or correct!=found or found!=40:
         raise SystemExit(str(failed) or "Price amount mismatch")
 
 

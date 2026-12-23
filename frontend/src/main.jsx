@@ -49,7 +49,7 @@ function Reply({msg,go}){
   <div className="card">
    <div className="row"><img src="/sprout.svg" width="32" alt="FAMA"/><span className="eyebrow">{{referral:'Expert advice recommended',answer:'Source-based answer',excerpt:'Guide excerpt',price:'Market lookup'}[msg.kind]}</span></div>
    <p className="answer">{msg.answer}</p>
-   {msg.kind==='excerpt'&&<small>Showing source text while AI generation is unavailable.</small>}
+   {msg.kind==='excerpt'&&<small>Showing the matching guide text. The original language may differ from your selection.</small>}
    <Sources items={msg.sources}/>
    {msg.correction&&<p className="notice">Expert update · {msg.correction} {msg.correction_link&&<a href={msg.correction_link} target="_blank" rel="noreferrer">{msg.correction_title}</a>}</p>}
    <div className="row wrap">
@@ -68,7 +68,7 @@ function Reply({msg,go}){
  </article>
 }
 
-function Ask({ctx,go,language,rows,update}){
+function Ask({ctx,go,language,rows,update,session}){
  const [q,type]=useState(''),[busy,wait]=useState(false),[err,fail]=useState('')
  const end=useRef(null)
  const pidgin=language==='pcm'
@@ -76,7 +76,8 @@ function Ask({ctx,go,language,rows,update}){
  async function send(question){
   if(!question.trim()||busy)return
   wait(true);fail('')
-  try{const msg=await api('ask',{question,language});update(old=>[...old,msg]);type('')}
+  const current=session.current
+  try{const msg=await api('ask',{question,language});if(current===session.current){update(old=>[...old,msg]);type('')}}
   catch(e){fail(e.message)}finally{wait(false)}
  }
  useEffect(()=>{if(rows.length)end.current?.scrollIntoView({block:'nearest'})},[rows])
@@ -153,10 +154,11 @@ function Guides({ctx}){
 function App(){
  const [ctx,set]=useState(),[page,select]=useState('chat'),[show,toggle]=useState(false),[menu,open]=useState(false),[error,fail]=useState('')
  const [language,choose]=useState('auto'),[rows,update]=useState([])
+ const session=useRef(0)
  function go(p){select(p);open(false);window.scrollTo(0,0)}
  async function reload(reset=true){
   try{let next=await api('start');set(next);fail('')
-   if(reset){update([]);go(['admin','expert'].includes(next.user?.role)?next.user.role:'chat')}}
+   if(reset){session.current++;window.speechSynthesis?.cancel();update([]);go(['admin','expert'].includes(next.user?.role)?next.user.role:'chat')}}
   catch(e){fail(e.message)}
  }
  useEffect(()=>{reload()},[])
@@ -187,7 +189,7 @@ function App(){
    <main>
     {ctx.demo&&<div className="mobileNote">Local demo · Practice data only</div>}
     <Notice error={error}/>
-    {page==='chat'&&<Ask {...{ctx,go,language,rows,update}}/>}
+    {page==='chat'&&<Ask key={ctx.user?.id||'guest'} {...{ctx,go,language,rows,update,session}}/>}
     {page==='market'&&<Market {...{ctx,login}}/>}
     {page==='call'&&<Call ctx={ctx}/>}
     {page==='book'&&<Guides ctx={ctx}/>}

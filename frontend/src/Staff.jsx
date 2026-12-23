@@ -59,7 +59,7 @@ function DocumentRow({doc,act,busy}){
    {doc.status!=='retired'&&<button disabled={busy} className="plain danger" onClick={()=>{if(confirm('Retire this version from new searches?'))act('documents/'+doc.id+'/retired')}}>Retire</button>}
   </div>
   {read&&<><Notice error={err}/>{chunks?.map(p=><details key={p.seq}><summary>Page {p.page} · Passage {p.seq+1}</summary><p>{p.body}</p></details>)}
-   {chunks?.length>0&&doc.status!=='approved'&&<button className="primary" disabled={busy} onClick={()=>{if(confirm('Have you checked the text, publisher, reuse rights and permission for model processing? This replaces the current approved edition.'))act('documents/'+doc.id+'/approved')}}>Approve this edition</button>}</>}
+   {chunks?.length>0&&<button className="primary" disabled={busy} onClick={()=>{if(confirm('Have you checked the text, publisher, reuse rights and permission for model processing? This replaces the current approved edition.'))act('documents/'+doc.id+'/approved')}}>{doc.status==='approved'?'Reindex edition':'Approve this edition'}</button>}</>}
  </div>
 }
 function Catalog({data,act,busy}){

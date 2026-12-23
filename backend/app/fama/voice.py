@@ -41,6 +41,8 @@ def step(key, value="", confidence=1.0, caller=None, expected=None):
             return view(s,"Welcome to FAMA. We process speech to answer your question. No audio is kept by FAMA. Press 1 for English or 2 for Nigerian Pidgin, or say the language.")
         s=sessions[key]
     with s["lock"]:
+        if key not in sessions:
+            raise HTTPException(409,"This call ended. Start another.")
         if expected and s["nonce"]!=expected:
             raise HTTPException(409,"That turn has already been processed.")
         s["until"]=time.monotonic()+TTL
@@ -52,7 +54,7 @@ def step(key, value="", confidence=1.0, caller=None, expected=None):
             s["misses"]+=1
         else:
             s["misses"]=0
-        if v in ("stop","end call","goodbye","9") or s["misses"]>=2 or s["turns"]>=8:
+        if v in ("stop","end call","goodbye","9") or s["misses"]>=2 or (s["turns"]>=8 and stage=="question"):
             return finish(key,s)
         if stage=="language":
             if v not in ("1","2","english","pidgin","nigerian pidgin","one","two"):
@@ -65,7 +67,7 @@ def step(key, value="", confidence=1.0, caller=None, expected=None):
                                   "We fit keep wetin you talk as text for 30 days to check our service? Press 1 if you agree, 2 if you no agree. You fit still ask."))
         yes=v in ("1","yes","one","correct","yes please","i agree")
         if stage=="consent":
-            s["consent"]=yes
+            s["consent"]=yes and .55<=confidence<=1
             with database() as db:
                 db.run("UPDATE calls SET consent=? WHERE id=?","yes" if yes else "no",s["id"])
             return ask(s)
@@ -76,7 +78,7 @@ def step(key, value="", confidence=1.0, caller=None, expected=None):
             return view(s,prompt(s,f"I heard {value}. Press 1 to confirm or 2 to correct.",
                                  f"Na {value} I hear. Press 1 if e correct, 2 to talk again."))
         if stage=="confirm":
-            if not yes:
+            if not yes or not .55<=confidence<=1:
                 return ask(s)
             msg=conversation.reply(s["question"],s["lang"],channel="phone")
             s.update(turns=s["turns"]+1,stage="menu",message=msg)
@@ -93,14 +95,14 @@ def step(key, value="", confidence=1.0, caller=None, expected=None):
                 return view(s,s["spoken"]+menu(s))
             if v in ("2","next","another"):
                 return ask(s)
-            if v in ("3","sms","text"):
+            if v in ("3","sms","text") and .55<=confidence<=1:
                 if not s.get("sent"):
                     status=auth.send_sms(caller,"FAMA • "+s["spoken"],ORIGIN+"/api/phone/sms/"+s["id"])
                     with database() as db:
                         db.run("UPDATE calls SET sms=? WHERE id=?",status,s["id"])
                     s["sent"]=status
                 return view(s,"SMS "+s["sent"]+"."+menu(s))
-            if v in ("4","expert") and s["consent"] and s["message"]["kind"]=="referral":
+            if v in ("4","expert") and .55<=confidence<=1 and s["consent"] and s["message"]["kind"]=="referral":
                 if not s.get("referred"):
                     with database() as db:
                         conversation.insert(db,"phone",s["message"])

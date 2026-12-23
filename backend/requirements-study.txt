@@ -1,0 +1,2 @@
+-r requirements-live.txt
+scipy>=1.14,<2

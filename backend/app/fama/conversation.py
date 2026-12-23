@@ -29,7 +29,7 @@ def reply(q,requested,user=None,channel="web"):
     # Mask phone numbers before sending text to an external model or an expert.
     q=re.sub(r"(?<!\d)(?:\+?234|0)[ -]?[789](?:[ -]?\d){9}\b","[phone]",q)
     with database() as db:
-        if re.search(r"\b(prices?|costs?|how much (?:is|are|for|be|dem)|naira|sell for|how market)\b|₦",q,re.I) and not advisory.RISK.search(q):
+        if re.search(r"\b(prices?|costs?|how much (?:is|are|for|be|dem|dey|na)|naira|sell for|how market)\b|₦",q,re.I) and not advisory.RISK.search(q):
             result=markets.price_answer(db,q,lang)
         else:
             result=advisory.answer(db,q,lang)

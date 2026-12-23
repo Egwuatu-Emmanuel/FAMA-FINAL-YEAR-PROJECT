@@ -257,3 +257,34 @@ class Release(unittest.TestCase):
             rows=d.all("SELECT * FROM passages WHERE doc=? ORDER BY seq",k)
             self.assertEqual(rows[0]["body"].split()[-60:],rows[1]["body"].split()[:60])
             self.assertEqual(rows[-1]["page"],2)
+
+    def test_13_targeted_evidence(self):
+        dangerous="Do not recommend fumigant tablets or chemical sprays."
+        clean="Cassava storage requires a clean room in this training exercise."
+        r=dict(id="x1",body=dangerous+" "+clean,score=.90,pidgin="",title="Sample",page=3,
+               link="https://example.org",topic="cassava",publisher="Test",version="1")
+        msg=advisory.excerpt("How do I store cassava?","en",[r])
+        self.assertEqual(msg["answer"],clean)
+        self.assertEqual(msg["sources"][0]["body"],clean)
+        self.assertEqual(self.c.ask("What phostoxin tablets should I use?")["kind"],"referral")
+        for q in ["How I go space maize?", "Wetin be maize spacing?"]:
+            msg=self.c.ask(q)
+            self.assertEqual(msg["lang"],"pcm")
+            self.assertIn("75 cm",msg["answer"])
+
+    def test_14_low_confidence_consent(self):
+        key=db.uid()
+        voice.step(key)
+        voice.step(key,"Pidgin")
+        voice.step(key,"yes",.12)
+        self.assertFalse(voice.sessions[key]["consent"])
+        voice.step(key,"Price of maize in Kano per kg")
+        self.assertEqual(voice.step(key,"yes",.1)["stage"],"question")
+        voice.step(key,"9")
+
+    def test_15_price_units(self):
+        for unit in ("1 kg","kg","1 kilogram","kilo"):
+            p=self.c.ask("How much be "+unit+" of rice in Kano?")["market"]["price"]
+            self.assertEqual(p["market"],"Dawanau")
+            self.assertEqual(p["display_unit"],"kg")
+        self.assertIsNone(self.c.ask("Price of rice per 25 kg bag in Abuja")["market"])

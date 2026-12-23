@@ -14,3 +14,11 @@
 **/__pycache__
 **/*.pyc
 **/.env*
+**/node_modules
+**/dist
+**/.git
+**/*.sqlite*
+**/*.pdf
+**/*.zip
+**/*.key
+**/*.pem

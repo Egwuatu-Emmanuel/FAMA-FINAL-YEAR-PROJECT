@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager, suppress
 from typing import Literal
 from urllib.parse import parse_qsl
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
@@ -35,8 +35,11 @@ def maintain():
     with database() as db:
         for table in ("sessions","challenges","transcripts"):
             db.run("DELETE FROM "+table+" WHERE expires<=?",int(time.time()))
+        cutoff=(datetime.now(timezone.utc)-timedelta(days=30)).isoformat()
+        db.run("""UPDATE reviews SET status='closed',note='Phone record expired',citation=NULL,expert=NULL
+                  WHERE message IN (SELECT id FROM messages WHERE owner='phone' AND created<?)""",cutoff)
         db.run("""UPDATE messages SET question='',answer='',refs='[]'
-          WHERE owner='phone' AND created<?""", (datetime.now(timezone.utc)-timedelta(days=30)).isoformat())
+          WHERE owner='phone' AND created<? AND question<>''""",cutoff)
     if not DEMO:
         markets.sync()
 
@@ -229,10 +232,10 @@ def feedback(mid:str,body:Feedback,request:Request):
 
 
 @app.get("/api/prices")
-def prices(commodity:str,unit:str,state:str,request:Request,market:str=""):
+def prices(commodity:str,unit:str,state:str,request:Request,background:BackgroundTasks,market:str=""):
     if not DEMO:
         auth.throttle("prices:"+request.client.host,60)
-        markets.sync()
+        background.add_task(markets.sync)
     with database() as db:
         return markets.quote(db,commodity,unit,state,market)
 
@@ -254,7 +257,8 @@ def reviews(request:Request):
     auth.identity(request,"expert")
     with database() as db:
         return conversation.unpack(db.all("""SELECT r.*,m.question,m.answer,m.refs,m.lang FROM reviews r
-           JOIN messages m ON r.message=m.id ORDER BY updated DESC LIMIT 200"""))
+           JOIN messages m ON r.message=m.id ORDER BY CASE WHEN r.status='open' THEN 0 ELSE 1 END,
+           updated DESC LIMIT 200"""))
 
 
 @app.post("/api/reviews/{rid}")
@@ -280,7 +284,8 @@ def panel(request:Request):
         return dict(docs=db.all("""SELECT d.*,(SELECT count(*) FROM passages p WHERE p.doc=d.id) AS chunks
                     FROM docs d ORDER BY created DESC"""),
             reports=db.all("""SELECT id,commodity,unit,state,market,kobo,observed,note,status FROM prices
-                           WHERE source='Farmer report' ORDER BY fetched DESC LIMIT 200"""),
+                           WHERE source='Farmer report' ORDER BY CASE WHEN status='pending' THEN 0
+                           WHEN status='flagged' THEN 1 ELSE 2 END, fetched DESC LIMIT 200"""),
             catalog=db.all("SELECT * FROM catalog ORDER BY kind,label"),
             events=db.all("SELECT channel,kind,count(*) AS n FROM events GROUP BY channel,kind"),
             calls=db.all("SELECT consent,sms,count(*) AS n FROM calls GROUP BY consent,sms"),
@@ -368,7 +373,13 @@ def simulator(body:Turn):
 
 
 async def signed(request):
-    data=dict(parse_qsl((await request.body()).decode(),keep_blank_values=True,max_num_fields=150))
+    try:
+        raw=await request.body()
+        if len(raw)>65536:
+            raise ValueError()
+        data=dict(parse_qsl(raw.decode(),keep_blank_values=True,max_num_fields=150))
+    except ValueError:
+        raise HTTPException(400,"Invalid webhook form.")
     key=voice.gateway(request.url.path,request.url.query,data,request.headers.get("x-twilio-signature",""))
     return key,data
 

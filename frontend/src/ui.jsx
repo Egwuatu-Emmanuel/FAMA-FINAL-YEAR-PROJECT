@@ -13,13 +13,14 @@ export async function api(route,data) {
 }
 export function useLoad(route){
   const [data,set]=useState(null),[error,fail]=useState(''),[n,again]=useState(0)
+  const [loaded,mark]=useState(null)
   useEffect(()=>{
     let active=true
     fail('');set(null)
-    if(route)api(route).then(x=>active&&set(x)).catch(e=>active&&fail(e.message))
+    if(route)api(route).then(x=>{if(active){mark(route);set(x)}}).catch(e=>active&&fail(e.message))
     return ()=>{active=false}
   },[route,n])
-  return [data,error,()=>again(i=>i+1)]
+  return [loaded===route?data:null,error,()=>again(i=>i+1)]
 }
 export const money=n=>'₦'+n.toLocaleString('en-NG',{maximumFractionDigits:2})
 export const date=d=>new Date(d.slice(0,10)+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})

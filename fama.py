@@ -71,6 +71,8 @@ def main():
     elif cmd.command=="evaluate":
         run(PY,"-m","evaluation.release")
     elif cmd.command=="import-guide":
+        if not cmd.pdf.is_file():
+            raise SystemExit('Guide not found. Use import-guide --pdf "C:\\path\\to\\your\\guide.pdf".')
         run(PY,"-m","backend.app.fama.manage","import-guide",cmd.pdf.resolve())
 
 
