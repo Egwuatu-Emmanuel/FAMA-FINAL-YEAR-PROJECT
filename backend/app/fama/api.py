@@ -408,6 +408,20 @@ async def delivery(cid:str,request:Request):
     return Response(status_code=204)
 
 
+class WebFiles(StaticFiles):
+    """Use browser-compatible types even if Windows associates .js with plain text."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            name = path.lower()
+            if name.endswith((".js", ".mjs")):
+                response.headers["Content-Type"] = "text/javascript; charset=utf-8"
+            elif name.endswith(".css"):
+                response.headers["Content-Type"] = "text/css; charset=utf-8"
+        return response
+
+
 web=ROOT/"frontend"/"dist"
 if (web/"index.html").is_file():
-    app.mount("/",StaticFiles(directory=web,html=True),name="web")
+    app.mount("/",WebFiles(directory=web,html=True),name="web")
