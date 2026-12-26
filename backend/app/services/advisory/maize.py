@@ -82,12 +82,18 @@ rice paddy cassava wheat yam yams millet sorghum groundnut groundnuts
 peanut peanuts soybean soybeans soya soy cowpea cowpeas bean beans
 tomato tomatoes potato potatoes pepper peppers cocoa cotton plantain
 plantains banana bananas okra onion onions sugarcane barley oats cucumber cucumbers
+watermelon watermelons sesame beniseed sunflower sunflowers carrot carrots
+cabbage pineapple pineapples lettuce ginger garlic rubber cashew mango mangoes pumpkin pumpkins
 """.split())
 
 
 def outside_scope(question):
     text = " ".join(question.casefold().split())
     if re.search(r"\b(?:prices?|costs?|market rates?|naira|sell for|selling for)\b", text):
+        return "price_lookup_outside_guide"
+    # Quantities such as "how much water" are not necessarily prices.
+    if (re.search(r"\bhow much (?:is|are|does|do|for|will)\b", text)
+            and re.search(r"\b(?:bags?|sacks?|cartons?|baskets?|kilos?|kg|tonnes?|worth|buy|sell)\b", text)):
         return "price_lookup_outside_guide"
     if set(re.findall(r"[a-z]+", text)) & OTHER_CROPS:
         return "unsupported_crop"
@@ -111,6 +117,14 @@ def phrase_bonus(question, passage):
     return score
 
 
+def spacing_intent(question):
+    """Expand planting-distance wording only in a crop or planting context."""
+    text = " ".join(re.findall(r"[a-z]+", question.casefold()))
+    planting = re.search(r"\b(maize|corn|plant|plants|planting|seeds?|rows?|sow|sowing|stands?)\b", text)
+    distance = re.search(r"\b(spacing|spaced|how far apart|row distance|planting distance|distance between|space between|space apart)\b", text)
+    return bool(planting and distance)
+
+
 def retrieve(question):
     index = load_index()
     meta = index["source"]
@@ -118,6 +132,9 @@ def retrieve(question):
     if reason:
         return {"mode": "iita_review", "status": "no_match", "matches": [], "reason": reason}
     query = terms(question)
+    spacing = spacing_intent(question)
+    if spacing:
+        query.update(terms("plant spacing"))
     passages = index["passages"]
     words = [(terms(p["text"]), terms(p["section"])) for p in passages]
     counts = Counter(t for body, heading in words for t in body | heading)
@@ -129,6 +146,12 @@ def retrieve(question):
         score = sum(math.log1p(len(passages) / counts[t]) * (1 if t in body else 0.3)
                     for t in sorted(hits))
         score += phrase_bonus(question, passage["text"])
+        if spacing and "spac" in body:
+            # Prefer a specific measurement within the relevant section over a summary.
+            if "spac" in heading:
+                score += 3
+            if re.search(r"\b\d+(?:\.\d+)?\s*(?:cm|mm|metres?|meters?)\b", passage["text"], re.I):
+                score += 5
         source = {k: meta[k] for k in ("source_id", "version", "title", "publisher", "review_status")}
         source.update(section=passage["section"], printed_page=passage["printed_page"],
                       pdf_page=passage["pdf_page"], url=f"/api/day2/guide.pdf#page={passage['pdf_page']}")
