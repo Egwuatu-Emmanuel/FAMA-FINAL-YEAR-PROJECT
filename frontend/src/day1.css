@@ -42,3 +42,21 @@ summary { width: fit-content; cursor: pointer; font-weight: 600; }
   form, article { padding: 1rem; }
   textarea { min-height: 7rem; }
 }
+
+.guide-info, .examples { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; }
+.guide-info { background: #eef4e7; color: #264637; padding: .65rem .8rem; border-radius: .4rem; }
+.guide-info span { flex: 1 1 16rem; line-height: 1.5; font-size: .94rem; }
+.examples { margin: .8rem 0 1.25rem; }
+.guide-info button, .examples button, .nearby button {
+  color: #26583b; border: 1px solid #82a38b; background: white; font-size: .95rem;
+  padding: .55rem .8rem; min-height: 44px; text-align: left;
+}
+.examples button:hover, .nearby button:hover, .guide-info button:hover { background: #e8f2df; }
+.nearby { margin-top: 1rem; }
+.nearby section { color: #384f42; padding: 0 .1rem; }
+.nearby strong { display: block; font-size: .8rem; letter-spacing: .04em; margin-bottom: .25rem; }
+.nearby .line-match { background: #eff6e7; border-left: .25rem solid #326346; padding: .7rem 1rem; }
+@media (max-width: 30rem) {
+  .examples button, .guide-info button, .nearby button { width: 100%; text-align: center; }
+  .nearby .line-match { padding: .6rem .7rem; }
+}
