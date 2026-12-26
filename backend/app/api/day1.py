@@ -1,4 +1,5 @@
 """Start from the project root with python -m uvicorn backend.app.api.day1:app."""
+import re
 from html import escape
 from typing import Literal
 
@@ -10,8 +11,9 @@ from pydantic import BaseModel, Field
 from backend.app.services.advisory.day1 import ROOT, load_guide, retrieve
 from backend.app.services.advisory.maize import GuideUnavailable, load_index, pdf_for
 from backend.app.services.advisory.maize import retrieve as search_maize
+from backend.app.services.advisory.windows import evidence_window
 
-app = FastAPI(title="FAMA guide review", version="0.3")
+app = FastAPI(title="FAMA guide review", version="0.6")
 
 
 class RetrievalRequest(BaseModel):
@@ -64,6 +66,23 @@ def guide_status():
     }
 
 
+@app.get("/api/day6/context/{chunk_id}")
+def passage_context(chunk_id: str):
+    """A small review window, scoped to the current local guide."""
+    if not re.fullmatch(r"iita2020-p[1-9][0-9]?-[1-9][0-9]{0,4}", chunk_id):
+        raise HTTPException(422, "Invalid passage ID.")
+    try:
+        index = load_index()
+        window = evidence_window(index["passages"], chunk_id)
+    except GuideUnavailable as exc:
+        raise HTTPException(503, "Guide unavailable. Check the local import.") from exc
+    except KeyError as exc:
+        raise HTTPException(404, "Passage unavailable in this guide.") from exc
+    meta = index["source"]
+    return {**window, "source_id": meta["source_id"], "version": meta["version"],
+            "review_status": meta["review_status"]}
+
+
 @app.get("/api/day2/guide.pdf")
 def guide_pdf():
     try:
@@ -88,10 +107,24 @@ def demo_guide():
             '<p>Version 1 · Synthetic material for software testing.</p>' + sections + '</main></html>')
 
 
+class WebFiles(StaticFiles):
+    """Use browser-compatible types even if Windows associates .js with plain text."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            name = path.lower()
+            if name.endswith((".js", ".mjs")):
+                response.headers["Content-Type"] = "text/javascript; charset=utf-8"
+            elif name.endswith(".css"):
+                response.headers["Content-Type"] = "text/css; charset=utf-8"
+        return response
+
+
 # Register this after the API routes so the practice web page can share their origin.
 build_dir = ROOT / "frontend/dist"
 if (build_dir / "index.html").is_file():
-    app.mount("/", StaticFiles(directory=build_dir, html=True), name="web")
+    app.mount("/", WebFiles(directory=build_dir, html=True), name="web")
 else:
     @app.get("/", response_class=HTMLResponse)
     def build_help():
